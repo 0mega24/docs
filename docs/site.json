@@ -17,6 +17,7 @@
       "title": "Write",
       "pages": [
         { "page": "pages", "about": "What a page can hold" },
+        { "page": "project-readme", "about": "The same sections in every project" },
         { "page": "design", "about": "The rules every page and picture follows" }
       ]
     },
