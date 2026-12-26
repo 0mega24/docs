@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.astro/
+result*
+# Written by site/sync.mjs
+site/src/content/docs/
+site/src/generated/
+site/public/
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
+# Briefs for agents are working notes
+docs/briefs/
