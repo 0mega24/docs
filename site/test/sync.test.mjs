@@ -1,7 +1,7 @@
 // Runs sync.mjs on small projects, in a copy of this folder.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -14,7 +14,7 @@ const brand = (own) => ({ 'docs/brand/brand.json': JSON.stringify(own) });
 function run(t, files, pages = ['a'], more = {}, config = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'docs-sync-'));
 	t.after(() => rmSync(dir, { recursive: true }));
-	for (const f of ['sync.mjs', 'config.mjs', 'palette.mjs', 'brand.mjs', 'project.mjs', 'src/video.mjs']) cpSync(join(site, f), join(dir, 'site', f));
+	for (const f of ['sync.mjs', 'config.mjs', 'palette.mjs', 'brand.mjs', 'project.mjs', 'src/video.mjs', 'src/reference.mjs']) cpSync(join(site, f), join(dir, 'site', f));
 	const all = { 'docs/a.md': '# A\n', 'docs/site.json': JSON.stringify({ title: 'x', description: 'What it is.', chapters: [{ title: 'Start', pages }], ...more }), ...files };
 	for (const [name, text] of Object.entries(all)) {
 		mkdirSync(dirname(join(dir, 'src', name)), { recursive: true });
@@ -25,7 +25,7 @@ function run(t, files, pages = ['a'], more = {}, config = {}) {
 		spawnSync('node', ['site/sync.mjs'], {
 			cwd: dir,
 			encoding: 'utf8',
-			env: { ...process.env, DOCS_CONFIG_JSON: JSON.stringify({ kind: 'project', path: '/x/', repo: 'o/x', branch: 'main', ...config }), DOCS_SRC: join(dir, 'src') },
+			env: { ...process.env, DOCS_CONFIG_JSON: JSON.stringify({ kind: 'project', path: '/x/', repo: 'o/x', branch: 'main', ...config }), DOCS_SRC: join(dir, 'src'), DOCS_MEDIA: existsSync(join(dir, 'src/.media')) ? join(dir, 'src/.media') : '' },
 		});
 	const { status, stderr, stdout } = sync();
 	// Read-only during the run, as in the Nix store.
@@ -81,6 +81,62 @@ test('a link to a video alone on its line is a player with its still picture', (
 	assert.match(r.page('a.md'), /<docs-video[^>]*><video [^>]*src="\/x\/docs\/media\/v\.mp4" poster="\/x\/docs\/media\/v\.webp" aria-label="The &quot;new&quot; view"/);
 	assert.match(r.page('a.md'), /See \[it\]\(https:\/\/github/);
 	assert.ok(r.has('public/docs/media/v.mp4') && r.has('public/docs/media/v.webp'));
+});
+
+test('a clip can be on the branch media, with a still and a small copy', (t) => {
+	const at = 'https://github.com/o/x/blob/media';
+	const files = { 'docs/a.md': `# A\n\n[Tiles](${at}/t-web.mp4)\n\n[![](https://github.com/o/x/raw/media/t-still.jpg)](a.md)\n`, '.media/t-web.mp4': '', '.media/t-web.av1.mp4': '', '.media/t-still.jpg': '' };
+	const r = works(t, files);
+	const a = r.page('a.md');
+	symlinkSync(join(r.dir, 'src/.media'), join(r.dir, 'site/public/media'));
+	assert.equal(r.sync().status, 0);
+	assert.ok(r.has('public/media/t-web.mp4'), 'a sync leaves the clips alone');
+	assert.match(a, /poster="\/x\/media\/t-still\.jpg" aria-label="Tiles"><source src="\/x\/media\/t-web\.av1\.mp4"[^>]*><source src="\/x\/media\/t-web\.mp4"/);
+	assert.match(a, /\[!\[\]\(\/x\/media\/t-still\.jpg\)\]\(\/x\/a\/\)/);
+	fails(t, /gone\.mp4, which is not on the branch media/, { ...files, 'docs/a.md': `# A\n[t](${at}/gone.mp4)\n` });
+	fails(t, /not on the branch media/, { 'docs/a.md': `# A\n[t](${at}/t-web.mp4)\n` });
+});
+
+test('what a demo shows has the text of the reference, and the row leads back', (t) => {
+	const files = {
+		'docs/a.md': '# Look\n\nShows: [`blur.on`](ref.md#blur), [`node --swap`](ref.md#node), [`other`](ref.md)\n\n```sh\nx\n```\n',
+		'docs/ref.md': '# Ref\n\n## Blur\n\n| Setting | What |\n|---|---|\n| `blur.on` | Turns [it](a.md) on. More. |\n\n## Node\n\n| Flag | What |\n|---|---|\n| `-s`, `--swap` | Swaps |\n| `blur.on` | Not this |\n',
+	};
+	const r = works(t, files, ['a', 'ref']);
+	assert.match(r.page('a.md'), /<div class="in-demo">.*<a href="\/x\/ref\/#row-blur-blur-on"><code>blur\.on<\/code><\/a><\/dt><dd>Turns it on\.<\/dd>.*#row-node--s"><code>node --swap<\/code><\/a><\/dt><dd>Swaps<\/dd>.*<a href="\/x\/ref\/"><code>other/);
+	assert.match(r.page('a.md'), /<\/div>\n\n```sh/);
+	assert.match(r.page('ref.md'), /\| <span id="row-blur-blur-on"><\/span>`blur\.on` \| Turns \[it\]\(\/x\/a\/\) on\. More\. Shown in \[Look\]\(\/x\/a\/\)\. \|/);
+	assert.match(r.page('ref.md'), /\n\| `blur\.on` \| Not this \|/);
+	assert.match(r.page('ref.md'), /\| Swaps\. Shown in/);
+	const more = works(
+		t,
+		{
+			'docs/a.md': '# A\n\nShows: [`Super+Q`](ref.md#keys), [`x go [NAME]`](ref.md#keys), [`b.lua`](ref.md#blua), [`tiled`](ref.md#keys)\n\nText\n\nShows: [`own`](#own)\n\n## own\n',
+			'docs/ref.md': '# Ref\n\n## Keys\n\n```sh\nx go [NAME]   # goes there\n# no heading\n```\n\n| Key | What |\n|---|---|\n| Super+Q | Close |\n| Tiled | A tile |\n\n## b.lua\n\nThe borders. More.\n',
+		},
+		['a', 'ref'],
+	).page('a.md');
+	assert.match(more, /Super\+Q<\/code><\/a><\/dt><dd>Close<.*<dd>goes there<.*<dd>The borders\.<.*<dd>A tile</);
+	assert.ok(!more.includes('<code>own') && !more.includes('Shows:'));
+	fails(t, /Shows: `x` must link to a page of this site/, { 'docs/a.md': '# A\n\nShows: [`x`](notes.md)\n', 'docs/notes.md': '# N\n' });
+});
+
+test('blocks with a tab become tabs, and "show" puts a file on the page', (t) => {
+	const lua = '```lua tab="Lua"\na = 1\n```';
+	const r = works(t, { 'docs/a.md': `# A\n\n${lua}\n\n\`\`\`nix tab="Nix"\na = 1;\n\`\`\`\n\nText.\n\n${lua}\n\n[b.lua](../ex/b.lua "show")\n`, 'ex/b.lua': '-- [no](link.md)\n```\n' });
+	const a = r.page('a.md');
+	assert.equal(a.match(/<docs-tabs>/g).length, 1);
+	assert.match(a, /<docs-tabs>\n<div data-tab="Lua">\n\n```lua[\s\S]*<div data-tab="Nix">[\s\S]*<\/docs-tabs>\n\nText\.\n\n```lua/);
+	assert.ok(a.includes('````lua title="b.lua"\n-- [no](link.md)\n```\n````'));
+});
+
+test('an address that a page had before leads to it', (t) => {
+	const r = works(t, { 'docs/b.md': '# B\n' }, ['a', 'b'], { moved: { 'docs/*': '*', old: 'b' } });
+	assert.match(r.read('public/docs/a/index.html'), /location\.replace\("\/x\/a\/" \+ location\.hash\)/);
+	assert.match(r.read('public/old/index.html'), /url=\/x\/b\//);
+	fails(t, /there is no page "gone"/, {}, ['a'], { moved: { old: 'gone' } });
+	fails(t, /there is a page at "a"/, { 'docs/b.md': '# B\n' }, ['a', 'b'], { moved: { a: 'b' } });
+	fails(t, /"\.\.\/x" and "a" must be addresses/, {}, ['a'], { moved: { '../x': 'a' } });
 });
 
 test('the card has the first pages, and the first page has the text of site.json', (t) => {

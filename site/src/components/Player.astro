@@ -1,31 +1,58 @@
 ---
-// Puts a labelled play button on each <docs-video> of the page (src/video.mjs). Without JavaScript the native controls stay.
+// The clips of the page (src/video.mjs). A clip in the text plays by itself, without sound, while it is in view. The demo of
+// the first page waits for its labelled button, and so does every clip for someone who asked for less motion. Without
+// JavaScript the native controls stay.
 ---
 
 <script>
 	// Unicons, the set of the other icons. Theirs has no play.
 	const PLAY =
 		'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.54 9 8.88 3.46a3.42 3.42 0 0 0-5.13 2.96v11.16A3.42 3.42 0 0 0 7.17 21a3.43 3.43 0 0 0 1.71-.46L18.54 15a3.42 3.42 0 0 0 0-5.92Z"/></svg>';
-	customElements.define(
-		'docs-video',
-		class extends HTMLElement {
-			connectedCallback() {
-				const video = this.querySelector('video');
-				if (!video || this.querySelector('button')) return;
-				const button = document.createElement('button');
-				button.type = 'button';
-				button.textContent = this.dataset.button ?? 'Play';
-				button.insertAdjacentHTML('afterbegin', PLAY);
-				if (!this.dataset.button) button.setAttribute('aria-label', `Play: ${video.getAttribute('aria-label')}`);
-				video.controls = false;
-				button.onclick = () => {
-					button.remove();
-					video.controls = true;
-					video.focus();
-					video.play();
-				};
-				this.append(button);
+	const calm = matchMedia('(prefers-reduced-motion: reduce)');
+	const inView = new IntersectionObserver((entries) => {
+		for (const { target, isIntersecting } of entries) (target as Clip).seen(isIntersecting);
+	}, { threshold: 0.4 });
+	class Clip extends HTMLElement {
+		video = this.querySelector('video');
+		// Paused by the reader, not by us: it stays so.
+		stopped = false;
+		connectedCallback() {
+			const { video } = this;
+			if (!video || this.querySelector('button')) return;
+			if (this.closest('.sl-markdown-content') && !calm.matches) {
+				video.muted = video.loop = true;
+				video.onpause = () => (this.stopped = video.dataset.ours !== '1');
+				video.onplay = () => (this.stopped = false);
+				inView.observe(this);
+			} else this.wait(video);
+		}
+		seen(now: boolean) {
+			const video = this.video!;
+			if (now && !this.stopped) {
+				delete video.dataset.ours;
+				// A browser that saves power may refuse: then the button starts it.
+				video.play().catch((e) => e.name === 'NotAllowedError' && this.wait(video));
+			} else if (!now && !video.paused) {
+				video.dataset.ours = '1';
+				video.pause();
 			}
-		},
-	);
+		}
+		wait(video: HTMLVideoElement) {
+			if (this.querySelector('button')) return;
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.textContent = this.dataset.button ?? 'Play';
+			button.insertAdjacentHTML('afterbegin', PLAY);
+			if (!this.dataset.button) button.setAttribute('aria-label', `Play: ${video.getAttribute('aria-label')}`);
+			video.controls = false;
+			button.onclick = () => {
+				button.remove();
+				video.controls = true;
+				video.focus();
+				video.play();
+			};
+			this.append(button);
+		}
+	}
+	customElements.define('docs-video', Clip);
 </script>

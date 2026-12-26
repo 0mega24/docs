@@ -25,15 +25,18 @@ export GIT_TERMINAL_PROMPT=0
 mkdir -p "$DOCS_STATE"/{public/staging,inside/lab/staging,inside/_root,built,purge}
 cd "$DOCS_STATE"
 
-# make LINK CONFIG [OWNER/NAME REV]: builds one site, unless LINK is it already.
+tree() { echo "builtins.fetchTree { type = \"github\"; owner = \"${1%/*}\"; repo = \"${1#*/}\"; rev = \"$2\"; }"; }
+
+# make LINK CONFIG [OWNER/NAME REV MEDIA]: builds one site, unless LINK is it already.
 make() {
-  local link=$1 config=$2 repo=${3-} rev=${4-} src="" key mark
+  local link=$1 config=$2 repo=${3-} rev=${4-} media=${5-} src="" key mark
   wanted[$link]=1
   mark=built/${link//\//,}
-  key="$docs_rev $rev $config"
+  key="$docs_rev $rev $media $config"
   [[ -e $link && $(cat "$mark" 2>/dev/null) == "$key" ]] && return
   # The names and revs are checked below, and the config goes through JSON: nothing here is code from a repo.
-  [[ -z $repo ]] || src="src = builtins.fetchTree { type = \"github\"; owner = \"${repo%/*}\"; repo = \"${repo#*/}\"; rev = \"$rev\"; };"
+  [[ -z $repo ]] || src="src = $(tree "$repo" "$rev");"
+  [[ -z $media ]] || src+=" media = $(tree "$repo" "$media");"
   echo "$link: building"
   if DOCS_CONFIG=$config nix build --impure --no-write-lock-file --out-link "$link" --expr "
     (builtins.getFlake \"github:$docs_repo/$docs_rev\").lib.build {
@@ -50,17 +53,20 @@ make() {
 
 # project FOLDER PREFIX OWNER/NAME: the released copy and the staging copy of one project.
 project() {
-  local folder=$1 prefix=$2 repo=$3 name=${3#*/} refs rev branch link path
+  local folder=$1 prefix=$2 repo=$3 name=${3#*/} refs rev media branch link path
   if [[ ! $repo =~ ^[A-Za-z0-9-]+/[a-z0-9][a-z0-9.-]*$ || $name =~ ^(lab|staging|pagefind|brand)$ ]]; then
     problem "\"$repo\" cannot be a docs site: the name is reserved, or not in small letters"
     return
   fi
-  if ! refs=$(git ls-remote "https://github.com/$repo" HEAD refs/heads/staging); then
+  if ! refs=$(git ls-remote "https://github.com/$repo" HEAD refs/heads/staging refs/heads/media); then
     problem "$repo: cannot be read, its copies stay"
     wanted[$folder/$name]=1
     wanted[$folder/staging/$name]=1
     return
   fi
+  # The clips that are too big for main. A new clip builds both copies again.
+  media=$(awk '$2 == "refs/heads/media" { print $1 }' <<<"$refs")
+  [[ $media =~ ^[0-9a-f]{40}$ ]] || media=""
   for branch in main staging; do
     if [[ $branch == main ]]; then
       rev=$(awk '$2 == "HEAD" { print $1 }' <<<"$refs") link=$folder/$name path=$prefix/$name/
@@ -68,7 +74,7 @@ project() {
       rev=$(awk '$2 == "refs/heads/staging" { print $1 }' <<<"$refs") link=$folder/staging/$name path=$prefix/staging/$name/
     fi
     [[ $rev =~ ^[0-9a-f]{40}$ ]] || continue
-    make "$link" "$(jq -nc --arg path "$path" --arg repo "$repo" --arg branch "$branch" '{kind: "project", $path, $repo, $branch}')" "$repo" "$rev"
+    make "$link" "$(jq -nc --arg path "$path" --arg repo "$repo" --arg branch "$branch" '{kind: "project", $path, $repo, $branch}')" "$repo" "$rev" "$media"
   done
 }
 

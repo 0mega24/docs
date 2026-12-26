@@ -2,6 +2,7 @@
 // The title, and what is on the page as one sentence of links.
 import site from '../generated/site.json';
 import Player from './Player.astro';
+import Tabs from './Tabs.astro';
 
 const { entry, toc } = Astro.locals.starlightRoute;
 const parts = (toc?.items ?? []).filter((item) => item.slug !== '_top');
@@ -16,6 +17,7 @@ const parts = (toc?.items ?? []).filter((item) => item.slug !== '_top');
 )}
 
 <Player />
+<Tabs />
 
 <style>
 	h1 {

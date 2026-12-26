@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
-const FIELDS = { title: true, description: true, headline: false, intro: false, command: false, demo: false, chapters: true };
+const FIELDS = { title: true, description: true, headline: false, intro: false, command: false, demo: false, moved: false, chapters: true };
 const fail = (text) => {
 	throw new Error(`docs/site.json: ${text}`);
 };
@@ -15,6 +15,24 @@ export function titleOf(from, text) {
 	const title = text.match(/^---\n[\s\S]*?^title: *(["']?)(.+?)\1 *$[\s\S]*?^---$/m)?.[2] ?? text.match(/^# (.+)$/m)?.[1];
 	if (!title) throw new Error(`${from}: no "# title" line`);
 	return title.replaceAll('`', '').trim();
+}
+
+// { "docs/*": "*", "old": "new" } -> [[old address, slug]]. A star stands for the address of each page.
+function movedPages(own, slugs) {
+	if (typeof own !== 'object' || Array.isArray(own)) fail('"moved" is { "old/address": "page" }');
+	const moved = [];
+	for (const [old, to] of Object.entries(own)) {
+		if (!/^[a-z0-9/_*-]+$/i.test(old) || !isText(to) || old.split('*').length !== to.split('*').length || old.split('*').length > 2) fail(`"moved": "${old}" and "${to}" must be addresses in this site, each with one * or none`);
+		const [before, after] = to.split('*');
+		const found = slugs.filter((slug) => (after === undefined ? slug === to : slug.startsWith(before) && slug.endsWith(after)));
+		if (!found.length) fail(`"moved": there is no page "${to}"`);
+		for (const slug of found) {
+			const from = old.replace('*', slug.slice(before.length, slug.length - (after ?? '').length));
+			if (slugs.includes(from)) fail(`"moved": there is a page at "${from}"`);
+			moved.push([from, slug]);
+		}
+	}
+	return moved;
 }
 
 // chapters -> [{ title, items: [{ title, about, slug } | { title, about, pages: [{ title, slug }] } | { title, about, link }] }], and
@@ -30,7 +48,7 @@ export function readProject(root) {
 	}
 	for (const key of Object.keys(own)) if (!(key in FIELDS) && key !== '$schema') fail(`no field "${key}"; the fields are ${Object.keys(FIELDS).join(', ')}`);
 	for (const [key, needed] of Object.entries(FIELDS)) {
-		if (own[key] === undefined ? needed : key !== 'chapters' && !isText(own[key])) fail(`"${key}" must be a text`);
+		if (own[key] === undefined ? needed : !['chapters', 'moved'].includes(key) && !isText(own[key])) fail(`"${key}" must be a text`);
 	}
 	if (!Array.isArray(own.chapters) || !own.chapters.length) fail('"chapters" must be a list of { title, pages }');
 
@@ -41,6 +59,7 @@ export function readProject(root) {
 	const named = new Set(own.chapters.flatMap((c) => c?.pages ?? []).map((e) => (typeof e === 'string' ? e : e?.page)).filter((p) => isText(p) && !p.endsWith('/')).map(slugOf));
 	const add = (source, slug) => {
 		if (!/^[a-z0-9/_-]+$/.test(slug)) fail(`the page "${source}": a page name has only letters, digits, - and _`);
+		if (slug === 'media' || slug.startsWith('media/')) fail(`the page "${source}": "media" is the folder of the clips`);
 		if ([...pages.values()].includes(slug)) fail(`two entries lead to the page "${slug}"`);
 		pages.set(source, slug);
 		return { title: titleOf(source, readFileSync(join(root, source), 'utf8')), slug };
@@ -79,6 +98,7 @@ export function readProject(root) {
 	});
 	// docs/index.md is no chapter page: its text goes below the first page.
 	if (bySlug.get('') === 'docs/index.md') pages.set('docs/index.md', '');
+	const moved = movedPages(own.moved ?? {}, [...pages.values()]);
 	const { title, description, headline = description.replace(/\.$/, ''), intro, command, demo } = own;
-	return { title, description, headline, intro, command, demo, chapters, pages };
+	return { title, description, headline, intro, command, demo, moved, chapters, pages };
 }

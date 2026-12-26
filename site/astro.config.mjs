@@ -8,6 +8,7 @@ import starlightLinksValidator from 'starlight-links-validator';
 import { base, config, home, staging } from './config.mjs';
 import { codeThemes } from './src/code-themes.mjs';
 import { shortTables } from './src/plugins/short-tables.mjs';
+import { swatches } from './src/plugins/swatches.mjs';
 
 const site = JSON.parse(readFileSync(new URL('./src/generated/site.json', import.meta.url), 'utf8'));
 const own = (name) => `./src/components/${name}.astro`;
@@ -21,7 +22,7 @@ export default defineConfig({
 	base: base || '/',
 	trailingSlash: 'always',
 	// No typographic quotes or dashes: "--" stays as written, and heading ids are the ones GitHub makes.
-	markdown: { processor: satteri({ hastPlugins: [shortTables], features: { smartPunctuation: false } }) },
+	markdown: { processor: satteri({ hastPlugins: [shortTables, swatches], features: { smartPunctuation: false } }) },
 	// sharp cannot be fetched in the Nix build.
 	image: { service: passthroughImageService() },
 	integrations: [

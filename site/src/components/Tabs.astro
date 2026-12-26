@@ -1,0 +1,60 @@
+---
+// The tabs of <docs-tabs> (sync.mjs). A choice counts for every group on the page and for the next pages. Without
+// JavaScript all blocks show, each below its name.
+---
+
+<script>
+	const KEY = 'docs-tab';
+	const groups: Tabs[] = [];
+	class Tabs extends HTMLElement {
+		panels: HTMLElement[] = [];
+		buttons: HTMLButtonElement[] = [];
+		connectedCallback() {
+			if (this.buttons.length) return;
+			groups.push(this);
+			this.panels = [...this.querySelectorAll<HTMLElement>(':scope > [data-tab]')];
+			const list = document.createElement('div');
+			list.role = 'tablist';
+			this.buttons = this.panels.map((panel, i) => {
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.role = 'tab';
+				button.textContent = panel.dataset.tab!;
+				button.id = `tab-${groups.length}-${i}`;
+				panel.id = `${button.id}-panel`;
+				panel.role = 'tabpanel';
+				button.setAttribute('aria-controls', panel.id);
+				panel.setAttribute('aria-labelledby', button.id);
+				button.onclick = () => choose(button);
+				return button;
+			});
+			list.append(...this.buttons);
+			list.onkeydown = ({ key }) => {
+				const step = { ArrowRight: 1, ArrowLeft: -1 }[key];
+				const at = this.buttons.findIndex((b) => b.tabIndex === 0);
+				const next = step && this.buttons[(at + step + this.buttons.length) % this.buttons.length];
+				if (next) choose(next), next.focus();
+			};
+			this.prepend(list);
+			this.show(localStorage.getItem(KEY) ?? '') || this.show(this.buttons[0].textContent!);
+		}
+		show(name: string) {
+			if (!this.buttons.some((b) => b.textContent === name)) return false;
+			this.buttons.forEach((b, i) => {
+				const on = b.textContent === name;
+				b.ariaSelected = String(on);
+				b.tabIndex = on ? 0 : -1;
+				this.panels[i].hidden = !on;
+			});
+			return true;
+		}
+	}
+	function choose(button: HTMLButtonElement) {
+		// The groups above may change their height: the one in hand stays where it is.
+		const before = button.getBoundingClientRect().top;
+		groups.forEach((g) => g.show(button.textContent!));
+		scrollBy({ top: button.getBoundingClientRect().top - before, behavior: 'instant' });
+		localStorage.setItem(KEY, button.textContent!);
+	}
+	customElements.define('docs-tabs', Tabs);
+</script>

@@ -5,6 +5,8 @@ pkgs.writeShellApplication {
   runtimeInputs = [
     pkgs.nodejs
     pkgs.git
+    pkgs.gawk
+    pkgs.gnutar
   ];
   text = ''
     usage="usage: docs [preview|check] [FOLDER]   a project folder with docs/site.json, by default this one"
@@ -30,7 +32,17 @@ pkgs.writeShellApplication {
     export ASTRO_TELEMETRY_DISABLED=1 DOCS_SRC=$folder
     DOCS_CONFIG_JSON=$(node -p 'JSON.stringify({ kind: "project", path: process.argv[1], repo: process.argv[2], branch: "main" })' "/''${name:-preview}/" "''${repo:-owner/preview}")
     export DOCS_CONFIG_JSON
+    # The clips on the branch media that the pages name: "https://github.com/owner/name/blob/media/clip-web.mp4".
+    if git -C "$folder" rev-parse -q --verify origin/media >/dev/null; then
+      mkdir "$work/.media"
+      export DOCS_MEDIA=$work/.media
+      mapfile -t clips < <({ grep -rhoE "$repo/((blob|raw)/)?(refs/heads/)?media/[^)?# \"]+" "$folder/docs" --include='*.md' || true; } | sed -E 's#^.*/media/##; s#-(web\.mp4|still\.jpg)$##' | sort -u)
+      mapfile -t files < <(git -C "$folder" ls-tree -r --name-only origin/media | awk 'NR == FNR { want[$0]; next } { name = $0; sub(/-(web\.mp4|web\.av1\.mp4|still\.jpg)$/, "", name) } $0 in want || name in want' <(printf '%s\n' "''${clips[@]}") -)
+      [[ ''${#files[@]} -eq 0 ]] || git -C "$folder" archive origin/media "''${files[@]}" | tar x -C "$DOCS_MEDIA"
+    fi
     cd "$work"
+    mkdir -p public
+    [[ -z ''${DOCS_MEDIA-} ]] || ln -s "$DOCS_MEDIA" public/media
     npm ci --ignore-scripts --no-audit --no-fund --silent
     node sync.mjs
     if [[ $mode == check ]]; then

@@ -1,17 +1,20 @@
 // Puts one project into this site: its pages, brand and pictures. The project's .md files stay plain GitHub Markdown:
 // this adds the front matter (the title, from the first "# " line), turns GitHub callouts into notes, a link to a video on
 // its own line into a player, and rewrites links. A link to a page of the site becomes a site link, a link to another file
-// of the repo a GitHub link, and a link to nothing fails the build. Usage: node sync.mjs [--watch], with DOCS_CONFIG (or
-// DOCS_CONFIG_JSON) and DOCS_SRC, the root of the project.
+// of the repo a GitHub link, and a link to nothing fails the build. src/reference.mjs has the parts that tie demos to the
+// reference. Usage: node sync.mjs [--watch], with DOCS_CONFIG (or DOCS_CONFIG_JSON), DOCS_SRC, the root of the project, and
+// DOCS_MEDIA, the files of its branch media, if it has one.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, watch, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { readBrand } from './brand.mjs';
-import { base, config, github, staging } from './config.mjs';
+import { base, config, github, home, staging } from './config.mjs';
 import { css, palette } from './palette.mjs';
 import { readProject } from './project.mjs';
+import { rowsWithLinks, showsOf, showsToHtml } from './src/reference.mjs';
 import { video } from './src/video.mjs';
 
 const root = process.env.DOCS_SRC;
+const media = process.env.DOCS_MEDIA;
 const here = import.meta.dirname;
 const out = join(here, 'src/content/docs');
 const generated = join(here, 'src/generated');
@@ -19,6 +22,15 @@ const open = join(here, 'public');
 
 const VIDEO = /\.(mp4|webm)$/i;
 const url = (slug) => `${base}/${slug && `${slug}/`}`;
+
+// A file of the branch media, where big clips live outside the history of main: its name, or null. GitHub shows the same link.
+const MEDIA = new RegExp(`^https://(?:github\\.com/${config.repo}/(?:blob|raw)|raw\\.githubusercontent\\.com/${config.repo}(?:/refs/heads)?)/media/([^?#]+)`);
+function inMedia(from, href) {
+	const name = decodeURI(href.match(MEDIA)?.[1] ?? '');
+	if (!name) return null;
+	if (!media || name.includes('..') || !existsSync(join(media, name))) throw new Error(`${from}: link to ${href}, which is not on the branch media`);
+	return name;
+}
 
 // A link of a page: [the file from the root of the repo, the anchor], or null for an address.
 function target(from, href) {
@@ -30,6 +42,8 @@ function target(from, href) {
 }
 
 function link(pages, from, href) {
+	const clip = inMedia(from, href);
+	if (clip) return `${base}/media/${encodeURI(clip)}`;
 	const found = target(from, href);
 	if (!found) return href;
 	const [file, anchor] = found;
@@ -62,20 +76,51 @@ const outsideCode = (text, edit) => {
 	return result + edit(text.slice(last));
 };
 
-// "[What it shows](media/clip.mp4)" alone in a paragraph. clip.webp next to it is the still picture.
-const CLIP = /(?<=^|\n\n)\[([^\]\n]+)\]\(([^)\s]+\.(?:mp4|webm))\)[ \t]*(?=\n\n|\n?$)/gi;
+// "[What it shows](media/clip.mp4)" alone in a paragraph. clip.webp next to it is the still picture. On the branch media a
+// clip can also be NAME-web.mp4 with NAME-still.jpg, and NAME-web.av1.mp4 is a smaller copy for the browsers that play it.
+const alone = (href) => new RegExp(`(?<=^|\\n\\n)\\[([^\\]\\n]+)\\]\\(${href}\\)[ \\t]*(?=\\n\\n|\\n?$)`, 'gi');
+const CLIP = alone('([^)\\s]+\\.(?:mp4|webm))');
 const clips = (from, text) =>
 	text.replace(CLIP, (all, label, href) => {
-		const found = target(from, href);
-		if (!found) return all;
-		const poster = found[0].replace(VIDEO, '.webp');
-		return video({ src: `${base}/${found[0]}`, poster: existsSync(join(root, poster)) ? `${base}/${poster}` : undefined, label });
+		const clip = inMedia(from, href);
+		const file = clip ?? target(from, href)?.[0];
+		if (!file) return all;
+		const [folder, at] = clip ? [media, `${base}/media`] : [root, base];
+		const beside = (...names) => names.filter((n) => n !== file && existsSync(join(folder, n))).map((n) => `${at}/${encodeURI(n)}`)[0];
+		const name = file.replace(VIDEO, '');
+		return video({ src: `${at}/${encodeURI(file)}`, small: clip && beside(`${name}.av1.mp4`), poster: beside(`${name}.webp`, ...(clip ? [`${name.replace(/-web$/, '')}-still.jpg`] : [])), label });
 	});
+
+// [borders.lua](../examples/borders.lua "show") alone in a paragraph: the file itself, as code. GitHub shows the link.
+const SHOWN = alone('([^)\\s]+) "show"');
+const files = (from, text) =>
+	text.replace(SHOWN, (_, label, href) => {
+		const [file] = target(from, href) ?? [];
+		if (!file) throw new Error(`${from}: "show" is for a file of this repo, not for ${href}`);
+		const code = readFileSync(join(root, file), 'utf8').trimEnd();
+		const fence = '`'.repeat(Math.max(3, ...[...code.matchAll(/`+/g)].map((m) => m[0].length + 1)));
+		return `${fence}${posix.extname(file).slice(1) || 'text'} title="${label.replaceAll('`', '').replaceAll('"', "'")}"\n${code}\n${fence}`;
+	});
+
+// Blocks with tab="Lua", tab="Nix" and nothing between them become tabs (src/components/Tabs.astro).
+const TAB = /^(`{3,})[^\n]*?\btab="([^"]+)"[^\n]*\n[\s\S]*?^\1[ \t]*$/gm;
+function tabs(text) {
+	const blocks = [...text.matchAll(TAB)].map((m) => ({ at: m.index, end: m.index + m[0].length, html: `<div data-tab="${m[2]}">\n\n${m[0]}\n\n</div>` }));
+	const groups = [];
+	for (const block of blocks) {
+		const last = groups.at(-1);
+		if (last && !text.slice(last.at(-1).end, block.at).trim()) last.push(block);
+		else groups.push([block]);
+	}
+	for (const group of groups.filter((g) => g.length > 1).reverse()) text = `${text.slice(0, group[0].at)}<docs-tabs>\n${group.map((b) => b.html).join('\n')}\n</docs-tabs>${text.slice(group.at(-1).end)}`;
+	return text;
+}
 
 // Inline code first, so that a link inside it is left alone. An image keeps its relative path: Astro resolves it.
 const LINK = /(`+)[^`][\s\S]*?\1|(!?)\[((?:[^[\]]|\[[^\]]*\])*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)|(<a\s[^>]*?href=")([^"]+)(")/g;
 
-export function convert(pages, from, source) {
+// `shows`: what the "Shows:" lines of all pages name (src/reference.mjs).
+export function convert(pages, from, source, shows) {
 	let text = source.replaceAll('\r\n', '\n');
 	let front = '';
 	const own = text.match(/^---\n[\s\S]*?\n---\n/);
@@ -88,20 +133,20 @@ export function convert(pages, from, source) {
 		front = `---\ntitle: ${JSON.stringify(title[1].replaceAll('`', '').trim())}\n---\n\n`;
 		text = (text.slice(0, title.index) + text.slice(title.index + title[0].length)).trimStart();
 	}
-	return (
-		front +
-		outsideCode(text, (part) =>
-			clips(from, callouts(part)).replace(LINK, (all, code, image, label, href, tip, tag, address, close) => {
-				if (code) return all;
-				if (image) {
-					target(from, href); // fails when the picture is missing
-					return all;
-				}
-				if (tag) return tag + link(pages, from, address) + close;
-				return `[${label}](${link(pages, from, href)}${tip})`;
-			}),
-		)
-	);
+	const links = (part) =>
+		part.replace(LINK, (all, code, image, label, href, tip, tag, address, close) => {
+			if (code) return all;
+			if (image) {
+				if (inMedia(from, href)) return `![${label}](${link(pages, from, href)}${tip})`;
+				target(from, href); // fails when the picture is missing
+				return all;
+			}
+			if (tag) return tag + link(pages, from, address) + close;
+			return `[${label.startsWith('![') ? links(label) : label}](${link(pages, from, href)}${tip})`;
+		});
+	text = outsideCode(text, (part) => files(from, part));
+	text = outsideCode(text, (part) => showsToHtml(rowsWithLinks(from, links(clips(from, callouts(part))), shows, url), shows, url));
+	return front + tabs(text);
 }
 
 // Writes only what differs, so that the live preview reloads the page that changed and loses no other.
@@ -135,12 +180,17 @@ function project() {
 		if (/\.(svg|png|jpe?g|gif|webp|avif)$/i.test(file)) put(join(out, file), readFileSync(from));
 	}
 	if (!own.pages.has('docs/index.md')) put(join(out, 'index.md'), drawn(own.title));
+	const texts = new Map([...own.pages.keys()].map((source) => [source, readFileSync(join(root, source), 'utf8')]));
+	const shows = showsOf(texts, own.pages, outsideCode);
 	for (const [source, slug] of own.pages) {
-		const text = convert(own.pages, source, readFileSync(join(root, source), 'utf8'));
+		const text = convert(own.pages, source, texts.get(source), shows);
 		// A page keeps its folder and its name as written, so that its pictures stay where it looks for them.
 		if (slug) put(join(out, source.startsWith('docs/') ? source.slice(5) : `${slug}.md`), text.replace('---\n', `---\nslug: ${slug}\n`));
 		else put(join(out, 'index.md'), text.replace(/^---\n[\s\S]*?\n---\n/, drawn(own.title)));
 	}
+
+	// An address that a page had before leads to where it is now, with the same heading.
+	for (const [old, slug] of own.moved) put(join(open, old, 'index.html'), movedTo(url(slug)));
 
 	if (!brand.files.includes('mark.svg')) put(join(open, 'brand/mark.svg'), standIn(brand.colors));
 	const { title, description, headline, intro, command, demo, chapters } = own;
@@ -155,6 +205,9 @@ function project() {
 	look(brand.colors, brand.font);
 	return `${own.pages.size} pages${brand.missing.length ? `\nno brand file yet, a stand-in is used: ${brand.missing.join(', ')}` : ''}`;
 }
+
+const movedTo = (to) =>
+	`<!doctype html><html lang="en"><meta charset="utf-8"><title>This page moved</title><meta name="robots" content="noindex"><link rel="canonical" href="${home}${to}"><script>location.replace(${JSON.stringify(to)} + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url=${to}"></noscript><p>This page is now at <a href="${to}">${to}</a>.</p></html>\n`;
 
 function list() {
 	const lab = base !== '';
@@ -182,7 +235,12 @@ function sync() {
 	const done = config.kind === 'list' ? list() : project();
 	put(join(out, '404.md'), drawn('No page here', 'pagefind: false\n'));
 	for (const folder of [out, open])
-		for (const file of readdirSync(folder, { recursive: true }).map((f) => join(folder, f))) if (!written.has(file) && !statSync(file).isDirectory()) rmSync(file);
+		for (const f of readdirSync(folder, { recursive: true })) {
+			// public/media is a link to the clips, not ours to clean.
+			if (folder === open && f.split('/')[0] === 'media') continue;
+			const file = join(folder, f);
+			if (!written.has(file) && !statSync(file).isDirectory()) rmSync(file);
+		}
 	console.log(done);
 }
 

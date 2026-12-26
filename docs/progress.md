@@ -6,3 +6,4 @@
 - 2026-12-26: links to pages have an arrow or a ground, no underline; all icons are Unicons from Starlight.
 - 2026-12-26: first commits. The module and the gateway rule pass the build and the attack test inside a copy of the real server config. Found there: the name must resolve to the gateway from inside.
 - 2026-12-26: a draft pull request with the docs of each of the ten projects is open. They wait for the brands.
+- 2026-12-26: the builder learned what the site of shale had: clips on a branch `media`, tabs, whole files, lists of what a demo shows, moved addresses. Rule: the site has only pages about the program and its features.

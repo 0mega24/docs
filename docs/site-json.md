@@ -28,6 +28,7 @@
 | `intro` | no | The lines below the headline |
 | `command` | no | One command that shows the tool at work, without an install. It gets a copy button |
 | `demo` | with a demo | What `brand/demo.mp4` shows, for people who cannot see it |
+| `moved` | no | Addresses that pages had before, see [below](#addresses-that-changed) |
 | `chapters` | yes | The contents, in order |
 
 ## Chapters
@@ -47,5 +48,18 @@ An entry of `pages` is one of these:
 
 A file that no chapter names is not published. Notes for contributors and agents can stay in `docs/`: a link to one goes to
 GitHub.
+
+## Addresses that changed
+
+`moved` keeps old links alive. Each entry is an old address and the page it leads to now. A star stands for the name of any
+page:
+
+```json
+{ "moved": { "docs/*": "*", "setup": "install" } }
+```
+
+`/NAME/docs/keys/` then leads to `/NAME/keys/`, at the same heading.
+
+## A text of your own on the first page
 
 `docs/index.md` is special. If it exists, its text comes below the first page.

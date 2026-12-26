@@ -19,6 +19,7 @@ cat >"$work/bin/nix" <<'S'
 if [[ $1 == eval ]]; then cat "$WORK/sites.json"; exit; fi
 while [[ $# -gt 0 ]]; do case $1 in --out-link) link=$2; shift ;; --expr) expr=$2; shift ;; esac; shift; done
 echo "$link" >>"$WORK/builds"
+echo "$expr" >"$WORK/expr"
 if [[ -s $WORK/broken ]] && grep -qf "$WORK/broken" <<<"$expr"; then exit 1; fi
 out=$(mktemp -d "$WORK/store/XXXX")
 jq . <<<"$DOCS_CONFIG" >"$out/config.json"
@@ -57,6 +58,10 @@ run; is 'nothing new, nothing built' "$(built)" ''
 is 'and nothing cleared' "$(cat "$work/purged")" ''
 
 ref me,one "$C" "$B"; run; is 'a push builds that copy alone' "$(built)" 'public/one'
+
+printf '%s\trefs/heads/media\n' "$C" >>"$work/refs/me,two"; run; is 'a new clip builds the site again' "$(built)" 'public/two'
+is 'with the files of the branch' "$(grep -o "media = .*repo = \"two\"; rev = \"$C\"" "$work/expr" | wc -l)" 1
+ref me,two "$A"; run; is 'and without the branch once more' "$(built) $(grep -c 'media = ' "$work/expr" || true)" 'public/two 0'
 
 echo "$B" >"$work/broken"; old=$(readlink "$work/state/public/two"); ref me,two "$B"
 if run; then echo 'FAILED: a broken build must be reported'; exit 1; fi

@@ -23,8 +23,10 @@
             system,
             config,
             src ? ./.,
+            # The files of the branch media, for the clips that are too big for main.
+            media ? null,
           }:
-          import ./lib/build.nix { pkgs = nixpkgs.legacyPackages.${system}; } config src;
+          import ./lib/build.nix { pkgs = nixpkgs.legacyPackages.${system}; } config src media;
       };
 
       nixosModules.default = import ./host/module.nix self;
