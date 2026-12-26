@@ -1,0 +1,8 @@
+{
+  "title": "example",
+  "description": "One sentence that says what it is.",
+  "intro": "Two or three lines: what it does for you, in plain words.",
+  "chapters": [
+    { "title": "Start here", "pages": [{ "page": "install", "about": "From nothing to the first result" }] }
+  ]
+}

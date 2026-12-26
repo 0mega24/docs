@@ -1,0 +1,28 @@
+{
+  "title": "docs",
+  "description": "The look, the builder and the hosting of these docs.",
+  "headline": "Write Markdown, get a docs site",
+  "intro": "A project keeps its text, its logo and two colors. This repo does the rest: layout, checks, search and hosting.",
+  "command": "nix run github:0mega24/docs",
+  "chapters": [
+    {
+      "title": "Start here",
+      "pages": [
+        { "page": "add-a-project", "about": "Three steps, no build files" },
+        { "page": "site-json", "title": "docs/site.json", "about": "The name, the text of the first page, the chapters" },
+        { "page": "brand", "about": "Logo, mark, banner, colors, font" }
+      ]
+    },
+    {
+      "title": "Write",
+      "pages": [
+        { "page": "pages", "about": "What a page can hold" },
+        { "page": "design", "about": "The rules every page and picture follows" }
+      ]
+    },
+    {
+      "title": "Run it",
+      "pages": [{ "page": "hosting", "about": "The server, the gateway and the lab part" }]
+    }
+  ]
+}
