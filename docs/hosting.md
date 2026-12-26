@@ -57,6 +57,10 @@ on visitors of the internet. The gateway also needs these two settings:
 - The PROXY protocol, allowed for the edge server alone.
 - `protocols h1 h2`. HTTP/3 would skip the PROXY protocol.
 
+From inside, the name must resolve to the gateway itself, for IPv4 and IPv6. If the answer is Cloudflare, the gateway sees an
+address of Cloudflare, and refuses `/lab/` to people inside too. So the DNS server of the inside network answers the name
+alone, and VPN devices ask that DNS server.
+
 The start page asks for `/lab/`. Someone inside gets the list, and the page adds it. Someone outside gets a refusal, and the
 page stays as it is. So the server decides, and no lab name is in the public page.
 

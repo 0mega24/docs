@@ -4,3 +4,4 @@
 - 2026-12-26: rebuilt to the approved look (D, Manual). Projects hold only docs/site.json, pages and docs/brand/; the builder, the list and the hosting module are here. Not hosted yet.
 - 2026-12-26: the first page of a project is now a cover in its link color, with the contents in rows and a closing row; new field `command` in site.json.
 - 2026-12-26: links to pages have an arrow or a ground, no underline; all icons are Unicons from Starlight.
+- 2026-12-26: first commits. The module and the gateway rule pass the build and the attack test inside a copy of the real server config. Found there: the name must resolve to the gateway from inside.
