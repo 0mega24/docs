@@ -1,0 +1,41 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+---
+
+<button type="button" popovertarget="starlight__sidebar" class="contents md:sl-hidden print:hidden">
+	<span class="open"><Icon name="bars" />Contents</span>
+	<span class="close"><Icon name="close" />Close</span>
+</button>
+
+<style>
+	button {
+		position: fixed;
+		inset-block-start: calc((var(--sl-nav-height) - 2.75rem) / 2);
+		inset-inline-end: calc(var(--docs-edge) - 0.625rem);
+		z-index: var(--sl-z-index-navbar);
+		min-height: 2.75rem;
+		padding: 0 0.625rem;
+		border: 0;
+		background: transparent;
+		color: var(--docs-text);
+		font-weight: 600;
+		cursor: pointer;
+	}
+	span {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+	}
+	button:has(~ :popover-open) .open,
+	button:not(:has(~ :popover-open)) .close {
+		display: none;
+	}
+</style>
+
+<style is:global>
+	@media (max-width: 49.99rem) {
+		body:has(#starlight__sidebar:popover-open) {
+			overflow: hidden;
+		}
+	}
+</style>

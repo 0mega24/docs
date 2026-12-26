@@ -1,0 +1,87 @@
+---
+import Search from 'virtual:starlight/components/Search';
+import { base, config } from '../../config.mjs';
+import site from '../generated/site.json';
+import Links from './Links.astro';
+
+const { hasSidebar } = Astro.locals.starlightRoute;
+---
+
+{config.kind === 'project' && (
+	<div class:list={['bar', { 'has-contents': hasSidebar }]}>
+		<a class="logo" href={`${base}/`}>
+			{site.logo ? (
+				<>
+					<img class="on-light" src={`${base}/brand/logo-light.svg`} alt={site.title} height="38" />
+					<img class="on-dark" src={`${base}/brand/logo-dark.svg`} alt={site.title} height="38" />
+				</>
+			) : (
+				<span>{site.title}</span>
+			)}
+		</a>
+		<div class="tools">
+			<Search />
+			<Links />
+		</div>
+	</div>
+)}
+
+<style>
+	.bar,
+	.tools {
+		display: flex;
+		align-items: center;
+	}
+	.bar {
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0 1.75rem;
+	}
+	.tools {
+		gap: 0 1.75rem;
+	}
+	.logo {
+		display: flex;
+		align-items: center;
+		min-height: 2.75rem;
+		color: var(--docs-text);
+		font: 600 2rem / 1 var(--docs-headings);
+		text-decoration: none;
+	}
+	.logo img {
+		height: 2.375rem;
+		width: auto;
+		max-width: 11rem;
+		object-fit: contain;
+		object-position: 0 50%;
+	}
+	/* On a phone the first page has room for the icons only. The words stay for screen readers. */
+	@media (max-width: 49.99rem) {
+		.bar {
+			flex-wrap: nowrap;
+		}
+		.tools,
+		.tools :global(.links) {
+			flex-wrap: nowrap;
+			gap: 0;
+		}
+		.tools :global(:is(.links a, docs-theme button, site-search button[data-open-modal])) {
+			justify-content: center;
+			min-width: 2.75rem;
+			font-size: 1.1875rem;
+		}
+		.tools :global(:is(.links a, docs-theme button) > span) {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+	}
+	/* On a phone the contents hold these links. A page without contents shows them here. */
+	@media (max-width: 49.99rem) {
+		.has-contents .tools :global(.links) {
+			display: none;
+		}
+	}
+</style>

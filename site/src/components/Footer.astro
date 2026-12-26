@@ -1,0 +1,51 @@
+---
+// The end of a page: the pages before and after it. The first page of a project ends with where to report and what else
+// there is.
+import { Icon } from '@astrojs/starlight/components';
+import Default from '@astrojs/starlight/components/Footer.astro';
+import { base, config, github, home } from '../../config.mjs';
+
+const { entry } = Astro.locals.starlightRoute;
+---
+
+{!entry.data.hero ? (
+	<Default />
+) : config.kind === 'project' && entry.id !== '404' && (
+	<footer class="end ground">
+		<p>Something wrong or missing in these docs?</p>
+		<div>
+			<a href={`${github}/issues`}><Icon name="comment-alt" />Report it</a>
+			<a href={github}><Icon name="github" />Source code</a>
+			{base && <a href={`${home}/`}><Icon name="open-book" />All docs</a>}
+		</div>
+	</footer>
+)}
+
+<style>
+	.end {
+		--ground: var(--docs-tint);
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0 2rem;
+		max-width: none;
+		padding-block: 1.25rem;
+		line-height: 2.75rem;
+	}
+	a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		color: var(--docs-text);
+		font-weight: 600;
+		text-decoration: none;
+	}
+	a:hover {
+		text-decoration: underline;
+	}
+	div {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1.75rem;
+	}
+</style>

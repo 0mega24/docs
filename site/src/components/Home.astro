@@ -1,0 +1,196 @@
+---
+// The first page of a project, drawn from docs/site.json: a cover in the color of the project, then the contents. The text
+// of docs/index.md, if there is one, comes below it.
+import { Code, Icon } from '@astrojs/starlight/components';
+import { base } from '../../config.mjs';
+import site from '../generated/site.json';
+import { video } from '../video.mjs';
+import Player from './Player.astro';
+
+const { title, headline, intro, command, demo, chapters } = site as any;
+const slugOf = (item: any) => item.slug ?? item.pages?.[0].slug;
+const href = (item: any) => item.link ?? `${base}/${slugOf(item)}/`;
+const [first, second] = chapters.flatMap((c: any) => c.items).filter((i: any) => !i.link);
+const isVideo = /\.(mp4|webm)$/.test(demo?.file ?? '');
+---
+
+<section class:list={['cover', 'ground', { shows: demo }]}>
+	<div class="words">
+		<h1 id="_top" class="big" data-pagefind-meta={`title:${title}`}>{headline}</h1>
+		{intro && <p>{intro}</p>}
+		<div class="actions">
+			<a class="button" href={href(first)}>{first.slug === 'install' ? `Install ${title}` : first.title}</a>
+			{second && <a class="button second" href={href(second)}>{second.title}<Icon name="right-arrow" class="arrow" /></a>}
+		</div>
+	</div>
+	{demo ? (
+		<div class="demo">
+			{isVideo
+				? <Fragment set:html={video({ src: `${base}/${demo.file}`, poster: demo.poster && `${base}/brand/demo-poster.webp`, label: demo.text })} />
+				: <img src={`${base}/${demo.file}`} alt={demo.text} />}
+		</div>
+	) : (
+		<img class="mark" src={`${base}/brand/mark.svg`} alt="" width="240" height="240" />
+	)}
+</section>
+{command && (
+	<section class="row try">
+		<h2>Try it</h2>
+		<Code code={command} lang="sh" frame="none" />
+	</section>
+)}
+{/* All links of the contents, with what each page is for. The titles stand where the contents of every other page stand. */}
+<nav class="chapters" aria-label="Contents">
+	{chapters.map((chapter: any) => (
+		<section class="row">
+			<h2>{chapter.title}</h2>
+			<ul>
+				{chapter.items.map((item: any) => (
+					<li>
+						<a class="entry" href={href(item)}>
+							<b>{item.title}<Icon name="right-arrow" class="arrow" /></b>
+							{item.about && <span>{item.about}</span>}
+						</a>
+					</li>
+				))}
+			</ul>
+		</section>
+	))}
+</nav>
+<Player />
+
+<style>
+	.cover {
+		--ground: var(--docs-cover);
+		--space: clamp(2.5rem, 5vw, 4.5rem);
+		display: grid;
+		gap: 2.5rem 3.5rem;
+		align-items: center;
+		padding-block: var(--space);
+		color: var(--docs-on-cover);
+	}
+	.words {
+		max-width: 44rem;
+		display: grid;
+		gap: 1.25rem;
+		justify-items: start;
+	}
+	.words p {
+		font-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.3125rem);
+		line-height: 1.5;
+		text-wrap: pretty;
+	}
+	.cover .big {
+		color: inherit;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+	}
+	.actions .button {
+		background: var(--docs-on-cover);
+		color: var(--docs-cover);
+	}
+	.actions .second {
+		background: none;
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--docs-on-cover) 45%, transparent);
+		color: inherit;
+	}
+	.actions .second:hover {
+		box-shadow: inset 0 0 0 2px var(--docs-on-cover);
+	}
+	.cover :global(:focus-visible) {
+		outline-color: var(--docs-on-cover);
+	}
+	.demo img {
+		display: block;
+		width: 100%;
+		height: auto;
+		border-radius: 4px;
+	}
+	.mark {
+		display: none;
+		border-radius: 8px;
+	}
+	.row {
+		display: grid;
+		gap: 0.875rem 2.5rem;
+	}
+	.try {
+		padding-top: 2.5rem;
+	}
+	.chapters {
+		display: grid;
+		gap: 2.75rem;
+		padding-block: 2.5rem 4rem;
+	}
+	h2 {
+		font: 600 1.625rem / 1.2 var(--docs-headings);
+		letter-spacing: -0.015em;
+	}
+	ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+		gap: 0.25rem 1.5rem;
+		padding: 0;
+		list-style: none;
+	}
+	/* The whole entry is the link. Its text stays on the line of the other text, the ground reaches past it. */
+	.entry {
+		display: block;
+		height: 100%;
+		margin-inline: -0.875rem;
+		padding: 0.625rem 0.875rem 0.75rem;
+		border-radius: 4px;
+		line-height: 1.4;
+		text-decoration: none;
+	}
+	.entry b {
+		font: 600 1.4375rem / 1.25 var(--docs-headings);
+		letter-spacing: -0.01em;
+	}
+	.entry :global(.arrow) {
+		color: var(--docs-accent);
+	}
+	.entry span {
+		display: block;
+		color: var(--docs-muted);
+	}
+	.entry:is(:hover, :focus-visible) {
+		background: var(--docs-cover);
+	}
+	.entry:is(:hover, :focus-visible) :is(b, span) {
+		color: var(--docs-on-cover);
+	}
+	.entry:is(:hover, :focus-visible) :global(.arrow) {
+		color: inherit;
+	}
+	@media (min-width: 50rem) {
+		.row {
+			grid-template-columns: 15.625rem minmax(0, 1fr);
+			align-items: baseline;
+		}
+		.cover:not(.shows) {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.mark {
+			display: block;
+			width: clamp(10rem, 17vw, 15rem);
+			height: auto;
+		}
+	}
+	@media (min-width: 62rem) {
+		.shows {
+			grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+		}
+		/* The demo stands over the edge of the cover. */
+		.shows .demo {
+			margin-bottom: calc(-1.75rem - var(--space));
+		}
+		.shows + * {
+			padding-top: 4.75rem;
+		}
+	}
+</style>

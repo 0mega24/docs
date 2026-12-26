@@ -1,0 +1,33 @@
+---
+// The links of the header: next to the logo on a wide screen, at the end of the contents on a phone.
+import { Icon } from '@astrojs/starlight/components';
+import ThemeSelect from './ThemeSelect.astro';
+import { base, github, home } from '../../config.mjs';
+---
+
+<div class="links">
+	<a href={github}><Icon name="github" /><span>Source code</span></a>
+	{base && <a href={`${home}/`}><Icon name="open-book" /><span>All docs</span></a>}
+	<ThemeSelect />
+</div>
+
+<style>
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 1.75rem;
+	}
+	a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		min-height: 2.75rem;
+		color: var(--docs-text);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	a:hover {
+		text-decoration: underline;
+	}
+</style>

@@ -1,0 +1,32 @@
+---
+// On a staging copy: what this is, and the way to the released page.
+import { base, staging } from '../../config.mjs';
+
+const released = staging && Astro.url.pathname.replace(base, base.replace('/staging', ''));
+---
+
+{staging && (
+	<p class="draft" data-pagefind-ignore>
+		Draft from the staging branch. It can be wrong or broken. <a href={released}>Read the released page</a>
+	</p>
+)}
+
+<style>
+	.draft {
+		padding: 0.8rem var(--docs-edge);
+		background: var(--docs-accent);
+		color: var(--docs-on-accent);
+		font-weight: 600;
+	}
+	@media (min-width: 50rem) {
+		:global([data-has-sidebar]) .draft {
+			padding-inline-start: 2.5rem;
+		}
+	}
+	a {
+		color: inherit;
+	}
+	.draft :focus-visible {
+		outline-color: currentColor;
+	}
+</style>

@@ -1,0 +1,44 @@
+---
+// The title, and what is on the page as one sentence of links.
+import site from '../generated/site.json';
+import Player from './Player.astro';
+
+const { entry, toc } = Astro.locals.starlightRoute;
+const parts = (toc?.items ?? []).filter((item) => item.slug !== '_top');
+---
+
+{/* The start page searches all projects: a result says which one it is from. */}
+<h1 id="_top" data-pagefind-meta={`title:${entry.data.title} - ${site.title}`}>{entry.data.title}</h1>
+{parts.length > 1 && (
+	<nav class="on-page" aria-label="On this page" data-pagefind-ignore>
+		<strong>On this page:</strong> {parts.map((item, i) => <><a href={`#${item.slug}`}>{item.text}</a>{i < parts.length - 1 ? ', ' : ''}</>)}
+	</nav>
+)}
+
+<Player />
+
+<style>
+	h1 {
+		font: 600 clamp(2.5rem, 1.8rem + 2.6vw, 3.5rem) / 1.04 var(--docs-headings);
+		letter-spacing: -0.02em;
+		text-wrap: balance;
+	}
+	.on-page {
+		max-width: 52rem;
+		color: var(--docs-muted);
+		line-height: 1.6;
+	}
+	strong {
+		color: var(--docs-accent);
+		font-weight: 600;
+	}
+	a {
+		color: inherit;
+		text-underline-offset: 0.2em;
+		text-decoration-color: var(--docs-line);
+	}
+	a:hover {
+		color: var(--docs-link);
+		text-decoration-color: currentColor;
+	}
+</style>

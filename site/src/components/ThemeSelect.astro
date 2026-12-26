@@ -1,0 +1,49 @@
+---
+// Follows the setting of the visitor until they press this. The choice holds for every docs site.
+import { Icon } from '@astrojs/starlight/components';
+---
+
+<docs-theme>
+	<button type="button">
+		<Icon name="moon" class="on-light" /><Icon name="sun" class="on-dark" />
+		<span><span class="on-light">Dark mode</span><span class="on-dark">Light mode</span></span>
+	</button>
+</docs-theme>
+
+<script>
+	const KEY = 'starlight-theme'; // Starlight's ThemeProvider reads it before the first paint.
+	const root = document.documentElement;
+	const bright = matchMedia('(prefers-color-scheme: light)');
+	bright.addEventListener('change', () => {
+		if (!localStorage.getItem(KEY)) root.dataset.theme = bright.matches ? 'light' : 'dark';
+	});
+	customElements.define(
+		'docs-theme',
+		class extends HTMLElement {
+			connectedCallback() {
+				this.querySelector('button')!.onclick = () => {
+					root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+					localStorage.setItem(KEY, root.dataset.theme);
+				};
+			}
+		},
+	);
+</script>
+
+<style>
+	button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		min-height: 2.75rem;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--docs-text);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	button:hover {
+		text-decoration: underline;
+	}
+</style>

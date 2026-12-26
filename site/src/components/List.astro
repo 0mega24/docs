@@ -1,0 +1,161 @@
+---
+// The start page: every project with its first pages. The same component draws the lab list at /lab/, which the gateway
+// refuses to outsiders. This page asks for that list and shows it only when it gets one, so no lab name is in this file.
+import Search from 'virtual:starlight/components/Search';
+import site from '../generated/site.json';
+import ThemeSelect from './ThemeSelect.astro';
+
+const { cards, lab } = site as any;
+---
+
+<div class="start">
+	<header>
+		<h1 id="_top" class="big">omega24 docs</h1>
+		<p>{lab ? 'Only for this network.' : 'Every project, and every chapter in it. Go straight to the page you need.'}</p>
+		<Search />
+		<div class="switch"><ThemeSelect />{lab && <a href="/">All docs</a>}</div>
+	</header>
+	{/* Its words are in the index of each project already. */}
+	<div class="lists" data-pagefind-ignore>
+		<div class="projects" data-projects>
+			{cards.map((card: any) => (
+				<section>
+					<img src={`${card.path}brand/mark.svg`} alt="" width="72" height="72" />
+					<div class="name">
+						<h2><a href={card.path}>{card.title}</a></h2>
+						<p>{card.description}</p>
+					</div>
+					<ul>
+						{card.pages.map((page: any) => <li><a href={`${card.path}${page.slug}/`}>{page.title}</a></li>)}
+					</ul>
+				</section>
+			))}
+		</div>
+		{!lab && (
+			<section class="lab" aria-labelledby="lab" hidden>
+				<h2 id="lab">Lab</h2>
+				<p>Only for this network. Visitors from outside get the page without this part.</p>
+			</section>
+		)}
+	</div>
+</div>
+
+<script>
+	const lab = document.querySelector<HTMLElement>('.lab');
+	if (lab) {
+		// Outside, the gateway answers 403: the part stays hidden.
+		fetch('/lab/')
+			.then(async (answer) => {
+				if (!answer.ok) return;
+				const list = new DOMParser().parseFromString(await answer.text(), 'text/html').querySelector('[data-projects]');
+				if (!list?.children.length) return;
+				lab.append(document.importNode(list, true));
+				lab.hidden = false;
+			})
+			.catch(() => {});
+	}
+</script>
+
+<style>
+	.start {
+		display: grid;
+		gap: 2rem 3rem;
+		padding-top: 1.5rem;
+	}
+	header {
+		display: grid;
+		gap: 0.875rem;
+		align-content: start;
+	}
+	header p {
+		color: var(--docs-muted);
+		font-size: 1.1875rem;
+		line-height: 1.5;
+	}
+	.switch {
+		display: flex;
+		align-items: center;
+		gap: 1.75rem;
+	}
+	.projects {
+		display: grid;
+		gap: 2.375rem;
+	}
+	.projects section {
+		display: grid;
+		grid-template-columns: 3.25rem minmax(0, 1fr);
+		gap: 0.5rem 1rem;
+		align-items: start;
+	}
+	.projects img {
+		width: 100%;
+		height: auto;
+		border-radius: 4px;
+	}
+	h2 {
+		font: 600 clamp(2.5rem, 1.9rem + 1.8vw, 3.25rem) / 1.05 var(--docs-headings);
+		letter-spacing: -0.015em;
+	}
+	h2 a {
+		color: var(--docs-text);
+		text-decoration: none;
+	}
+	h2 a:hover {
+		color: var(--docs-link);
+	}
+	.name p {
+		margin-top: 0.375rem;
+		color: var(--docs-muted);
+		font-size: 1.125rem;
+		line-height: 1.45;
+		text-wrap: pretty;
+	}
+	ul {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem;
+		padding: 0;
+		list-style: none;
+	}
+	li a {
+		display: block;
+		padding: 0.25rem 0.75rem;
+		border-radius: 4px;
+		background: var(--docs-tint);
+		color: var(--docs-text);
+		text-decoration: none;
+	}
+	li a:is(:hover, :focus-visible) {
+		background: var(--docs-cover);
+		color: var(--docs-on-cover);
+	}
+	.lab {
+		margin-top: 4rem;
+	}
+	.lab > p {
+		margin: 0.375rem 0 2rem;
+		color: var(--docs-muted);
+		font-size: 1.125rem;
+	}
+	@media (min-width: 50rem) {
+		.projects section {
+			grid-template-columns: 4.5rem minmax(0, 5fr) minmax(0, 6fr);
+			column-gap: 1.75rem;
+		}
+		ul {
+			grid-column: auto;
+			padding-top: 0.75rem;
+		}
+	}
+	@media (min-width: 72rem) {
+		.start {
+			grid-template-columns: 18.75rem minmax(0, 1fr);
+		}
+		header {
+			position: sticky;
+			top: 2.5rem;
+			align-self: start;
+		}
+	}
+</style>

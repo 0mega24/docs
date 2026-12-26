@@ -1,0 +1,31 @@
+---
+// Puts a labelled play button on each <docs-video> of the page (src/video.mjs). Without JavaScript the native controls stay.
+---
+
+<script>
+	// Unicons, the set of the other icons. Theirs has no play.
+	const PLAY =
+		'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.54 9 8.88 3.46a3.42 3.42 0 0 0-5.13 2.96v11.16A3.42 3.42 0 0 0 7.17 21a3.43 3.43 0 0 0 1.71-.46L18.54 15a3.42 3.42 0 0 0 0-5.92Z"/></svg>';
+	customElements.define(
+		'docs-video',
+		class extends HTMLElement {
+			connectedCallback() {
+				const video = this.querySelector('video');
+				if (!video || this.querySelector('button')) return;
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.textContent = this.dataset.button ?? 'Play';
+				button.insertAdjacentHTML('afterbegin', PLAY);
+				if (!this.dataset.button) button.setAttribute('aria-label', `Play: ${video.getAttribute('aria-label')}`);
+				video.controls = false;
+				button.onclick = () => {
+					button.remove();
+					video.controls = true;
+					video.focus();
+					video.play();
+				};
+				this.append(button);
+			}
+		},
+	);
+</script>

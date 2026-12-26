@@ -1,0 +1,11 @@
+---
+// The pages that have no Markdown title of their own: the start page, the first page of a project, and "not found".
+import { config } from '../../config.mjs';
+import Home from './Home.astro';
+import List from './List.astro';
+import Missing from './Missing.astro';
+
+const missing = Astro.locals.starlightRoute.entry.id === '404';
+---
+
+{missing ? <Missing /> : config.kind === 'list' ? <List /> : <Home />}
