@@ -7,7 +7,7 @@ missing has a stand-in. A file with a wrong shape or name fails the build.
 |---|---|---|
 | `logo-light.svg`, `logo-dark.svg` | wide, any width | The header of the site, 38 px high |
 | `mark.svg` | square | The browser tab at 16 px, the start page at 72 px |
-| `banner-light.svg`, `banner-dark.svg` | 4 to 1, 1280 x 320 | The top of the README |
+| `banner-light.svg`, `banner-dark.svg` | 3 to 4 times as wide as high, such as 1280 x 320 | The top of the README |
 | `preview.png` | 2 to 1, 1280 x 640 | A shared link, and the social preview of the GitHub repo |
 | `demo.mp4`, or `.webm`, `.gif`, `.webp`, `.png` | any | Next to the headline of the first page |
 | `demo-poster.webp` | as the demo | The still picture before the video plays |
@@ -21,7 +21,8 @@ missing has a stand-in. A file with a wrong shape or name fails the build.
 - Draw text as shapes. A font that is on your computer is not on the reader's.
 - Give each SVG a `viewBox`, cut close to the drawing: empty space around a logo makes it look small.
 - `logo-light.svg` stands on `#f3f6f9`, `logo-dark.svg` on `#1c242d`.
-- `mark.svg` is one file for light and dark. Give it its own background, or colors that work on both.
+- `mark.svg` is one file for light and dark. Give it its own background, colors that work on both, or a `prefers-color-scheme`
+  rule inside the file.
 - Look at the mark at 16 px. If you cannot tell what it is, draw a simpler one.
 
 ## The banner in the README

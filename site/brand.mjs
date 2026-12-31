@@ -4,13 +4,13 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { palette } from './palette.mjs';
 
-// name -> [width / height, or null for any; what it is]
+// name -> [width / height, or null for any, or the widest and the least wide; what it is]
 const PICTURES = {
 	'logo-light.svg': [null, 'the name, in the header'],
 	'logo-dark.svg': [null, 'the name, in the header, dark'],
 	'mark.svg': [1, 'the square mark: browser tab and start page'],
-	'banner-light.svg': [4, 'the banner of the README'],
-	'banner-dark.svg': [4, 'the banner of the README, dark'],
+	'banner-light.svg': [[4, 3], 'the banner of the README'],
+	'banner-dark.svg': [[4, 3], 'the banner of the README, dark'],
 	'preview.png': [2, 'the picture of a shared link, 1280 x 640, also for GitHub'],
 };
 const DEMO = /^demo\.(mp4|webm|gif|webp|avif|png|jpg|svg)$/;
@@ -48,8 +48,10 @@ export function readBrand(root) {
 			throw new Error(`docs/brand/${name}: no such brand file; the names are ${Object.keys(PICTURES).join(', ')}, demo.mp4 (or another type), demo-poster.webp, brand.json`);
 		const want = PICTURES[name]?.[0];
 		if (PICTURES[name] && Number.isNaN(ratio(join(folder, name)))) throw new Error(`docs/brand/${name}: ${name.endsWith('.png') ? 'not a PNG' : 'the <svg> has no viewBox'}`);
-		if (want && Math.abs(ratio(join(folder, name)) / want - 1) > 0.01)
-			throw new Error(`docs/brand/${name}: the shape is ${ratio(join(folder, name)).toFixed(2)} wide to 1 high, it must be ${want.toFixed(2)} to 1`);
+		const [most, least] = [want].flat().length === 2 ? want : [want, want];
+		const shape = want && ratio(join(folder, name));
+		if (want && (shape > most * 1.01 || shape < least * 0.99))
+			throw new Error(`docs/brand/${name}: the shape is ${shape.toFixed(2)} wide to 1 high, it must be ${most === least ? '' : `${least.toFixed(2)} to `}${most.toFixed(2)} to 1`);
 	}
 	const demos = files.filter((f) => DEMO.test(f));
 	if (demos.length > 1) throw new Error(`docs/brand/: only one demo, not ${demos.join(' and ')}`);
