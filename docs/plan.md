@@ -16,8 +16,8 @@ shows what can start). What is done goes to [progress](progress.md).
 
 - One pull request for each repo holds its docs and its brand. It stays open until the brand is in.
 - Step 3 needs no brand and no server: a project without `docs/brand/` gets a stand-in until then.
-- Two projects build their own docs today, and the old server reads that build. Merge their pull requests and list them right
-  before the switch: the old server then keeps its last copy, and the new one builds them at its first run. Merged earlier,
-  their docs stand still. Merged later, they are gone until then.
+- shale goes first. Its pull request merges, and its line goes in `sites.json`, right before the switch: the old server then keeps
+  its last copy, and the new one builds it at its first run.
+- The old server also has the docs of pumice. They are offline from the switch until its brand is done and its pull request merges.
 - A link in a README to `docs.omega24.dev/NAME/` works only after step 5. Such a pull request merges with its line in
   `sites.json` ready.
