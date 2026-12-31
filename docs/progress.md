@@ -9,3 +9,4 @@
 - 2026-12-26: the builder learned what the site of shale had: clips on a branch `media`, tabs, whole files, lists of what a demo shows, moved addresses. Rule: the site has only pages about the program and its features.
 - 2026-12-26: the READMEs of the ten projects have one shape, `docs/project-readme.md`; the length follows the project.
 - 2026-12-31: shale has its brand: `branding/` in its repo, cut from one Illustrator sheet by `make branding`. Its banner is 3.2 to 1, so the builder takes 3 to 4 to 1.
+- 2026-12-31: this repo is public. shale is the first project on the list; its pull request is merged and the server switches today.
