@@ -8,3 +8,4 @@
 - 2026-12-26: a draft pull request with the docs of each of the ten projects is open. They wait for the brands.
 - 2026-12-26: the builder learned what the site of shale had: clips on a branch `media`, tabs, whole files, lists of what a demo shows, moved addresses. Rule: the site has only pages about the program and its features.
 - 2026-12-26: the READMEs of the ten projects have one shape, `docs/project-readme.md`; the length follows the project.
+- 2026-12-31: shale has its brand: `branding/` in its repo, cut from one Illustrator sheet by `make branding`. Its banner is 3.2 to 1, so the builder takes 3 to 4 to 1.
